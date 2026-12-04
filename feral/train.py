@@ -124,7 +124,7 @@ def _run(cfg):
     test_checkpoint_path = cfg.get('starting_checkpoint')
 
     if train_loader is not None:
-        model, model_ema = build_model(cfg, num_classes, device)
+        model, model_ema = build_model(cfg, num_classes, device, labels_json=labels_json)
         if wandb.run is not None:
             wandb.run.summary['n_params'] = sum(p.numel() for p in model.parameters())
         criterion, optimizer, lr_scheduler, mixup = build_training_objects(

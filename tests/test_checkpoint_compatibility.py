@@ -11,6 +11,7 @@ import json
 from pathlib import Path, PureWindowsPath, WindowsPath
 import pickle
 import shutil
+from types import SimpleNamespace
 
 import pytest
 import torch
@@ -23,7 +24,7 @@ from feral.checkpoints import (
     checkpoint_metadata, checkpoint_state_dict, legacy_inference_config,
     normalize_checkpoint_config, read_checkpoint,
 )
-from feral.modeling import load_model_from_checkpoint
+from feral.modeling import build_model, load_model_from_checkpoint
 
 
 class HistoricalHFModel(nn.Module):
@@ -145,6 +146,148 @@ def test_incompatible_weights_are_not_silently_ignored(damage, historical_model,
     torch.save(raw, path)
     with pytest.raises((RuntimeError, ValueError), match='Missing key|Unexpected key|size mismatch|conflicting weights'):
         load_model_from_checkpoint(cfg, 'cpu', path)
+
+
+@pytest.mark.parametrize('version', ['bare', '0.1.0', '1.0.6'])
+@pytest.mark.parametrize('compile_enabled', [False, True])
+def test_training_loads_checkpoint_before_compile_and_ema(
+        version, compile_enabled, historical_model, tmp_path, monkeypatch):
+    raw, cfg = historical_checkpoint(historical_model, version, 'module._orig_mod.')
+    path = tmp_path / 'start.pt'
+    torch.save(raw, path)
+    cfg.update(starting_checkpoint=path, ema_decay=0.9)
+    cfg['training']['compile'] = compile_enabled
+    cfg['model']['fc_drop_rate'] = 0.25  # the target training recipe remains authoritative
+    original = deepcopy(cfg)
+    labels = {'class_names': {'0': 'rest', '1': 'walk', '2': 'groom'}, 'is_multilabel': False}
+    expected = checkpoint_state_dict(raw)
+    compiled = []
+
+    def check_weights(model):
+        for key, value in expected.items():
+            torch.testing.assert_close(model.state_dict()[key], value, rtol=0, atol=0)
+
+    def compile_model(model, **kwargs):
+        check_weights(model)
+        compiled.append(model)
+        return model
+
+    monkeypatch.setattr(torch, 'compile', compile_model)
+    model, ema = build_model(cfg, 3, 'cpu', labels_json=labels)
+    check_weights(model)
+    check_weights(ema.ema)
+    assert len(compiled) == int(compile_enabled)
+    assert model.training
+    assert model.fc_dropout.p == 0.25
+    assert cfg == original
+
+
+@pytest.mark.parametrize('change', ['count', 'names', 'order', 'multilabel', 'bare-count'])
+def test_transfer_keeps_shared_weights_and_initializes_target_classifier(
+        change, historical_model, tmp_path, caplog):
+    raw, cfg = historical_checkpoint(historical_model, 'bare' if change == 'bare-count' else '1.0.6')
+    path = tmp_path / 'source.pt'
+    torch.save(raw, path)
+    names = {'0': 'rest', '1': 'walk', '2': 'groom'}
+    if change in ('count', 'bare-count'):
+        names['3'] = 'new behavior'
+    elif change == 'names':
+        names['2'] = 'new behavior'
+    elif change == 'order':
+        names['0'], names['1'] = names['1'], names['0']
+    labels = {'class_names': names, 'is_multilabel': change == 'multilabel'}
+    cfg.update(ema_decay=0.9)
+    cfg['model']['pretrained'] = False
+    torch.manual_seed(123)
+    fresh, _ = build_model(cfg, len(names), 'cpu')
+    cfg['starting_checkpoint'] = path
+    torch.manual_seed(123)
+    with caplog.at_level('INFO', logger='feral.modeling'):
+        model, ema = build_model(cfg, len(names), 'cpu', labels_json=labels)
+    expected = checkpoint_state_dict(raw)
+    for key, value in model.state_dict().items():
+        source = fresh.state_dict()[key] if key.startswith('head.') else expected[key]
+        torch.testing.assert_close(value, source, rtol=0, atol=0)
+        torch.testing.assert_close(ema.ema.state_dict()[key], value, rtol=0, atol=0)
+    assert 'new classifier' in caplog.text
+
+
+@pytest.mark.parametrize('damage', ['missing', 'unexpected', 'shape'])
+def test_transfer_does_not_ignore_incompatible_shared_weights(damage, historical_model, tmp_path):
+    raw, cfg = historical_checkpoint(historical_model, '1.0.6')
+    if damage == 'missing':
+        del raw['state_dict']['fc_norm.weight']
+    elif damage == 'unexpected':
+        raw['state_dict']['unknown.weight'] = torch.ones(1)
+    else:
+        raw['state_dict']['fc_norm.weight'] = torch.ones(2)
+    path = tmp_path / 'bad.pt'
+    torch.save(raw, path)
+    cfg.update(starting_checkpoint=path, ema_decay=None)
+    labels = {'class_names': {'0': 'new behavior'}, 'is_multilabel': False}
+    with pytest.raises(RuntimeError, match='Missing key|Unexpected key|size mismatch'):
+        build_model(cfg, 1, 'cpu', labels_json=labels)
+
+
+@pytest.mark.parametrize('transfer', [False, True])
+def test_training_pipeline_optimizes_from_loaded_weights(
+        transfer, historical_model, tmp_path, monkeypatch):
+    import feral.train as train
+    from feral import load_default_config
+
+    raw, source_cfg = historical_checkpoint(historical_model, '1.0.6')
+    path = tmp_path / 'source.pt'
+    torch.save(raw, path)
+    cfg = load_default_config()
+    for section in ('model', 'data', 'training'):
+        cfg[section].update(source_cfg[section])
+    cfg.update(backbone=source_cfg['backbone'], predict_per_item=4,
+               starting_checkpoint=str(path), device='cpu', run_name='warm-start',
+               output_dir=str(tmp_path / 'run'), ema_decay=0.9, mixup_alpha=None)
+    cfg['training'].update(epochs=1, part_warmup=0, lr=0.001)
+    cfg['model']['class_weights'] = None
+    names = {'0': 'rest', '1': 'walk', '2': 'new behavior' if transfer else 'groom'}
+    labels = {'class_names': names, 'is_multilabel': False,
+              'labels': {'train.mp4': [0, 1, 2, 0]}, 'splits': {'train': ['train.mp4']}}
+    labels_path = tmp_path / 'labels.json'
+    labels_path.write_text(json.dumps(labels))
+    cfg['data']['label_json'] = str(labels_path)
+    images = torch.randn(2, 4, 3, 32, 32)
+    targets = torch.nn.functional.one_hot(torch.tensor([[0, 1, 2, 0]] * 2), 3).float()
+    dataset = SimpleNamespace(json_data=labels)
+    monkeypatch.setattr(train, 'check_environment', lambda **kw: None)
+    monkeypatch.setattr(train, 'build_datasets_and_loaders',
+                        lambda *a: ({'train': dataset}, {'train': [(images, targets)]}))
+    monkeypatch.setattr(train.wandb, 'init', lambda **kw: None)
+    monkeypatch.setattr(train.wandb, 'run', None)
+    monkeypatch.setattr(train.wandb, 'log', lambda *a: None)
+    real_epoch = train.train_one_epoch
+    expected = checkpoint_state_dict(raw)
+    trained = []
+
+    def checked_epoch(model, loader, criterion, optimizer, scheduler, **kwargs):
+        # Inspect the actual model and fresh optimizer handed to the first batch.
+        for key, value in model.state_dict().items():
+            if transfer and key.startswith('head.'):
+                assert not torch.equal(value, expected[key])
+            else:
+                torch.testing.assert_close(value, expected[key], rtol=0, atol=0)
+            torch.testing.assert_close(kwargs['model_ema'].ema.state_dict()[key], value, rtol=0, atol=0)
+        assert not optimizer.state
+        before = model.head.weight.detach().clone()
+        with sdpa_kernel(SDPBackend.MATH):
+            result = real_epoch(model, loader, criterion, optimizer, scheduler, **kwargs)
+        assert not torch.equal(model.head.weight, before)
+        assert optimizer.state
+        trained.append(model.head.weight.detach().clone())
+        return result
+
+    monkeypatch.setattr(train, 'train_one_epoch', checked_epoch)
+    train.main(cfg)
+    assert len(trained) == 1
+    saved = read_checkpoint(tmp_path / 'run' / 'checkpoints' / 'warm-start_best_checkpoint.pt')
+    torch.testing.assert_close(saved['state_dict']['head.weight'], trained[0], rtol=0, atol=0)
+    assert {str(k): v for k, v in saved['class_names'].items()} == names
 
 
 @pytest.mark.parametrize('backbone', [k for k, v in BACKBONES.items() if v['source'] == 'hf'])

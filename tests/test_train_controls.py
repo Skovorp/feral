@@ -24,7 +24,7 @@ def test_train_limit_and_provenance(tmp_path, monkeypatch, train_limit, legacy_l
     monkeypatch.setattr(train, 'check_environment', lambda **kw: None)
     monkeypatch.setattr(train, 'validate_labels_json', lambda *a: None)
     monkeypatch.setattr(train, 'build_datasets_and_loaders', lambda *a: ({'train': object()}, {'train': object(), 'val': object()}))
-    monkeypatch.setattr(train, 'build_model', lambda *a: (object(), None))
+    monkeypatch.setattr(train, 'build_model', lambda *a, **kw: (object(), None))
     monkeypatch.setattr(train, 'build_training_objects', lambda *a: (None, None, None, None))
     init = Mock()
     monkeypatch.setattr(train.wandb, 'init', init)

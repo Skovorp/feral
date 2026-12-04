@@ -132,7 +132,7 @@ def test_each_phase_starts_without_the_previous_phases_workers_and_answers(tmp_p
     monkeypatch.setattr(train, 'check_environment', lambda **kw: None)
     monkeypatch.setattr(train, 'validate_labels_json', lambda *a: None)
     monkeypatch.setattr(train, 'build_datasets_and_loaders', lambda *a: (datasets, loaders))
-    monkeypatch.setattr(train, 'build_model', lambda *a: (object(), None))
+    monkeypatch.setattr(train, 'build_model', lambda *a, **kw: (object(), None))
     monkeypatch.setattr(train, 'build_training_objects', lambda *a: (None, None, None, None))
     monkeypatch.setattr(train, 'load_model_from_checkpoint', load_checkpoint)
     monkeypatch.setattr(train, 'pick_and_save_best', lambda *a: (0.5, 'base'))

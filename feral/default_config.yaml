@@ -36,6 +36,6 @@ mixup_alpha: 0.8
 ema_decay: null
 seed: 0
 device: "cuda"
-starting_checkpoint: null
+starting_checkpoint: null  # warm-start weights (new classifier if labels change); fresh optimizer/schedule. With no train split: test/inference checkpoint.
 max_batches: null
 multilabel_threshold: 0.85

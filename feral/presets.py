@@ -27,6 +27,7 @@ rare : tuned for rare-class / rare-positive datasets — turns mixup and label
 
 # Sparse overlays, deep-merged onto default_config.yaml. Each preset names ONLY
 # the keys that differ from default_config.yaml; everything else is inherited.
+#: Training recipe overlays, keyed by mode name: lite, max and rare.
 PRESETS = {
     # ── lite ── full fine-tune, smallest backbone ─────────────────────────────
     "lite": {

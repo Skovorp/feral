@@ -119,6 +119,7 @@ def get_video_dims(path: str) -> tuple[int, int]:
         cap.release()
 
 class ClsDataset():
+    """Chunked video dataset with frame labels for training and evaluation."""
     def __init__(self, partition: str, label_json_dict: dict, do_aa: bool,
                  predict_per_item: int, num_classes: int, prefix: str,
                  resize_to: int, chunk_shift: int, chunk_length: int,

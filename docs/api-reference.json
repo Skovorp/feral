@@ -1,0 +1,572 @@
+{
+  "schema_version": 1,
+  "package_version": "1.0.6",
+  "cli": [
+    {
+      "name": "doctor",
+      "description": "Check local dependencies and CUDA",
+      "usage": "feral doctor [-h] [--json]",
+      "arguments": [
+        {
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "dest": "help",
+          "required": false,
+          "default": null,
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "show this help message and exit"
+        },
+        {
+          "names": [
+            "--json"
+          ],
+          "dest": "json",
+          "required": false,
+          "default": "False",
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "Emit one JSON object; exit 0 on success, 1 on failed checks"
+        }
+      ]
+    },
+    {
+      "name": "validate",
+      "description": "Validate labels and video frame counts",
+      "usage": "feral validate [-h] [--json] video_folder label_json_path",
+      "arguments": [
+        {
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "dest": "help",
+          "required": false,
+          "default": null,
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "show this help message and exit"
+        },
+        {
+          "names": [
+            "--json"
+          ],
+          "dest": "json",
+          "required": false,
+          "default": "False",
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "Emit one JSON object; exit 0 on success, 1 on failed checks"
+        },
+        {
+          "names": [
+            "VIDEO_FOLDER"
+          ],
+          "dest": "video_folder",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Folder containing the videos referenced by labels.json"
+        },
+        {
+          "names": [
+            "LABEL_JSON_PATH"
+          ],
+          "dest": "label_json_path",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Path to labels.json; checks class IDs, splits, video files and frame counts"
+        }
+      ]
+    },
+    {
+      "name": "train",
+      "description": "Run interactive training pipeline",
+      "usage": "feral train [-h] [--output-dir OUTPUT_DIR] [--mode {lite,max,rare}]\n                   [--resolution RESOLUTION] [--no-wandb] [--public-wandb]\n                   [--checkpoint CHECKPOINT] [--part_subsample PART_SUBSAMPLE]\n                   [--subsample_keep_rare_threshold SUBSAMPLE_KEEP_RARE_THRESHOLD]\n                   [--gradient-checkpointing]\n                   video_folder label_json_path",
+      "arguments": [
+        {
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "dest": "help",
+          "required": false,
+          "default": null,
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "show this help message and exit"
+        },
+        {
+          "names": [
+            "VIDEO_FOLDER"
+          ],
+          "dest": "video_folder",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Path to the folder containing training videos"
+        },
+        {
+          "names": [
+            "LABEL_JSON_PATH"
+          ],
+          "dest": "label_json_path",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Path to the label JSON file"
+        },
+        {
+          "names": [
+            "--output-dir"
+          ],
+          "dest": "output_dir",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Write answers/, checkpoints/, and run.json here; use a fresh directory for each run"
+        },
+        {
+          "names": [
+            "--mode"
+          ],
+          "dest": "mode",
+          "required": false,
+          "default": "None",
+          "choices": [
+            "lite",
+            "max",
+            "rare"
+          ],
+          "type": "str",
+          "nargs": null,
+          "help": "Preset recipe overlay: lite (smallest V-JEPA 2.1, full fine-tune, cheapest); max (default backbone, 66% train / 80% eval overlap + 9-frame smoothing + EMA, best accuracy); rare (rare-class robustness: EMA & mixup off + grad-clip + class-weight cap)"
+        },
+        {
+          "names": [
+            "--resolution"
+          ],
+          "dest": "resolution",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "int",
+          "nargs": null,
+          "help": "Square input resolution for training (e.g. 512). Overrides the backbone-native default; V-JEPA interpolates positional embeddings."
+        },
+        {
+          "names": [
+            "--no-wandb"
+          ],
+          "dest": "no_wandb",
+          "required": false,
+          "default": "False",
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "Disable Weights & Biases logging non-interactively; metrics print to stdout only."
+        },
+        {
+          "names": [
+            "--public-wandb"
+          ],
+          "dest": "public_wandb",
+          "required": false,
+          "default": "False",
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "Log to the shared public W&B account non-interactively (skips the prompt; public)."
+        },
+        {
+          "names": [
+            "--checkpoint",
+            "-c"
+          ],
+          "dest": "checkpoint",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Warm-start model weights from a checkpoint with a fresh optimizer and schedule; changed target labels get a new classifier. Without a train split, use it for evaluation/inference."
+        },
+        {
+          "names": [
+            "--part_subsample"
+          ],
+          "dest": "part_subsample",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "float",
+          "nargs": null,
+          "help": "Fraction (0-1) of training samples to keep"
+        },
+        {
+          "names": [
+            "--subsample_keep_rare_threshold"
+          ],
+          "dest": "subsample_keep_rare_threshold",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "float",
+          "nargs": null,
+          "help": "Keep all chunks with rare behaviors below this frequency threshold"
+        },
+        {
+          "names": [
+            "--gradient-checkpointing"
+          ],
+          "dest": "gradient_checkpointing",
+          "required": false,
+          "default": "False",
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "Enable activation/gradient checkpointing to cut VRAM (~25-30% slower; fits V-JEPA ViT-L in ~9GB at bs4). Not supported for VideoPrism."
+        }
+      ]
+    },
+    {
+      "name": "train-config",
+      "description": "Run training from a YAML config file",
+      "usage": "feral train-config [-h] config",
+      "arguments": [
+        {
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "dest": "help",
+          "required": false,
+          "default": null,
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "show this help message and exit"
+        },
+        {
+          "names": [
+            "CONFIG"
+          ],
+          "dest": "config",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Path to a YAML config file"
+        }
+      ]
+    },
+    {
+      "name": "infer",
+      "description": "Run inference on a folder of videos",
+      "usage": "feral infer [-h] [--labels-json LABELS_JSON] [--output OUTPUT]\n                   [--batch_size BATCH_SIZE] [--num_workers NUM_WORKERS] [--compile]\n                   [--mode {lite,max}] [--resolution RESOLUTION]\n                   [--save_embeddings SAVE_EMBEDDINGS]\n                   checkpoint video_folder",
+      "arguments": [
+        {
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "dest": "help",
+          "required": false,
+          "default": null,
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "show this help message and exit"
+        },
+        {
+          "names": [
+            "CHECKPOINT"
+          ],
+          "dest": "checkpoint",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Path to a model checkpoint"
+        },
+        {
+          "names": [
+            "VIDEO_FOLDER"
+          ],
+          "dest": "video_folder",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Path to folder containing videos"
+        },
+        {
+          "names": [
+            "--labels-json"
+          ],
+          "dest": "labels_json",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Original labels.json for old checkpoints without class metadata; no retraining needed"
+        },
+        {
+          "names": [
+            "--output",
+            "-o"
+          ],
+          "dest": "output",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Output JSON path (default: inference_<folder_name>.json)"
+        },
+        {
+          "names": [
+            "--batch_size",
+            "-b"
+          ],
+          "dest": "batch_size",
+          "required": false,
+          "default": "8",
+          "choices": null,
+          "type": "int",
+          "nargs": null,
+          "help": "Batch size (default: 8)"
+        },
+        {
+          "names": [
+            "--num_workers",
+            "-w"
+          ],
+          "dest": "num_workers",
+          "required": false,
+          "default": "4",
+          "choices": null,
+          "type": "int",
+          "nargs": null,
+          "help": "DataLoader workers (default: 4)"
+        },
+        {
+          "names": [
+            "--compile"
+          ],
+          "dest": "compile",
+          "required": false,
+          "default": "False",
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "Compile model with torch.compile"
+        },
+        {
+          "names": [
+            "--mode"
+          ],
+          "dest": "mode",
+          "required": false,
+          "default": "None",
+          "choices": [
+            "lite",
+            "max"
+          ],
+          "type": "str",
+          "nargs": null,
+          "help": "Inference overlap preset (model size is fixed by the checkpoint): lite (50% chunk overlap, faster); max (80% overlap + 9-frame smoothing, smoother labels, slower)."
+        },
+        {
+          "names": [
+            "--resolution"
+          ],
+          "dest": "resolution",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "int",
+          "nargs": null,
+          "help": "Override the square input resolution at inference (default: as trained, read from the checkpoint)."
+        },
+        {
+          "names": [
+            "--save_embeddings"
+          ],
+          "dest": "save_embeddings",
+          "required": false,
+          "default": "None",
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Path to folder to write one {filename}.npz per video with the (frames, hidden_dim) attention-pooled per-frame embeddings and a metadata JSON string."
+        }
+      ]
+    },
+    {
+      "name": "reencode",
+      "description": "Re-encode videos for FERAL processing",
+      "usage": "feral reencode [-h] [--processes PROCESSES] [--smallest-side SMALLEST_SIDE]\n                      input_dir output_dir",
+      "arguments": [
+        {
+          "names": [
+            "-h",
+            "--help"
+          ],
+          "dest": "help",
+          "required": false,
+          "default": null,
+          "choices": null,
+          "type": "flag",
+          "nargs": 0,
+          "help": "show this help message and exit"
+        },
+        {
+          "names": [
+            "INPUT_DIR"
+          ],
+          "dest": "input_dir",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Directory containing input videos"
+        },
+        {
+          "names": [
+            "OUTPUT_DIR"
+          ],
+          "dest": "output_dir",
+          "required": true,
+          "default": null,
+          "choices": null,
+          "type": "str",
+          "nargs": null,
+          "help": "Directory for re-encoded videos"
+        },
+        {
+          "names": [
+            "--processes",
+            "-p"
+          ],
+          "dest": "processes",
+          "required": false,
+          "default": "4",
+          "choices": null,
+          "type": "int",
+          "nargs": null,
+          "help": "Number of parallel processes (default: 4)"
+        },
+        {
+          "names": [
+            "--smallest-side",
+            "-s"
+          ],
+          "dest": "smallest_side",
+          "required": false,
+          "default": "512",
+          "choices": null,
+          "type": "int",
+          "nargs": null,
+          "help": "Downsize videos so their smallest side is at most this value, preserving aspect ratio. Videos already smaller are left as-is. (default: 512)"
+        }
+      ]
+    }
+  ],
+  "python": [
+    {
+      "name": "__version__",
+      "kind": "data",
+      "signature": "__version__",
+      "description": "Installed FERAL package version.",
+      "source": "feral/__init__.py#L23"
+    },
+    {
+      "name": "load_default_config",
+      "kind": "function",
+      "signature": "load_default_config() -> dict[str, Any]",
+      "description": "Return a fresh copy of the packaged training defaults.",
+      "source": "feral/__init__.py#L53"
+    },
+    {
+      "name": "run_training",
+      "kind": "function",
+      "signature": "run_training(cfg: dict) -> None",
+      "description": "Run training, optionally recording lifecycle in output_dir/run.json.",
+      "source": "feral/train.py#L300"
+    },
+    {
+      "name": "run_inference_folder",
+      "kind": "function",
+      "signature": "run_inference_folder(checkpoint_path, video_folder, output=None, batch_size=8, num_workers=4, compile=False, mode=None, resolution=None, save_embeddings=None, labels_json=None, training_cfg=None)",
+      "description": "Run inference on every video in video_folder using a saved checkpoint and write results to JSON.\n\nReads the training cfg embedded in the checkpoint (falling back to\nhistorical inference defaults for legacy checkpoints), applies optional inference-time\noverrides (compile, mode -> chunk_shift, resolution -> resize_to), loads the\nmodel and its class metadata, builds a chunk dataset/loader, runs inference,\nand saves results to `output` (defaults to inference_<folder>.json). With\n`save_embeddings`, also writes one `{filename}.npz` per video to that folder, holding\nthe (frames, hidden_dim) attention-pooled per-frame embeddings and a JSON metadata\nstring recording the checkpoint and settings that produced them. For old\ncheckpoints, ``labels_json`` is the original labels.json path (class metadata\nonly), and ``training_cfg`` can supply the original config dict when none was\nsaved. Embedded cfg remains authoritative.",
+      "source": "feral/inference_folder.py#L98"
+    },
+    {
+      "name": "apply_mode",
+      "kind": "function",
+      "signature": "apply_mode(cfg: dict, mode: str | None) -> dict",
+      "description": "Return ``cfg`` deep-merged with preset ``mode``. Unknown mode -> ValueError.",
+      "source": "feral/presets.py#L93"
+    },
+    {
+      "name": "PRESETS",
+      "kind": "data",
+      "signature": "PRESETS",
+      "description": "Training recipe overlays, keyed by mode name: lite, max and rare.",
+      "source": "feral/presets.py#L31"
+    },
+    {
+      "name": "BACKBONES",
+      "kind": "data",
+      "signature": "BACKBONES",
+      "description": "Supported video backbones, including their source, model identifier, hidden dimension and native image size.",
+      "source": "feral/backbones.py#L48"
+    },
+    {
+      "name": "FeralModel",
+      "kind": "class",
+      "signature": "FeralModel(backbone: str, num_classes: int, predict_per_item: int, fc_drop_rate: float, freeze_encoder_layers: int=0, pretrained: bool=True, gradient_checkpointing: bool=False, **kwargs)",
+      "description": "Video backbone, attention pooling and classification head.\n\nfreeze_encoder_layers controls how many encoder blocks remain frozen.",
+      "source": "feral/model.py#L35"
+    },
+    {
+      "name": "ClsDataset",
+      "kind": "class",
+      "signature": "ClsDataset(partition: str, label_json_dict: dict, do_aa: bool, predict_per_item: int, num_classes: int, prefix: str, resize_to: int, chunk_shift: int, chunk_length: int, chunk_step: int, resize_style: str='square', part_sample: float=1.0, subsample_keep_rare_threshold: float | None=None, **kwargs)",
+      "description": "Chunked video dataset with frame labels for training and evaluation.",
+      "source": "feral/dataset.py#L121"
+    },
+    {
+      "name": "validate_labels_json",
+      "kind": "function",
+      "signature": "validate_labels_json(labels_json: dict[str, Any], video_folder: str | os.PathLike | None) -> None",
+      "description": "Validate the label JSON up-front so users get clear errors instead of\ncryptic crashes deep in training.",
+      "source": "feral/utils.py#L276"
+    }
+  ],
+  "api_sha256": "b9bdf8d9a2bdfa0d63d56b9ae249908d812b561aa40a7ad1d56dfb04cffcc3cd"
+}

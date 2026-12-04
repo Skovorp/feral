@@ -218,3 +218,6 @@ notebooks/
 .DS_Store
 
 checkpoints/
+
+# Generated checkout provenance; committing HEAD here would make it stale again.
+/docs/api-source.json

@@ -251,8 +251,8 @@ def _cmd_validate(args):
 
 # ── CLI entry point ──────────────────────────────────────────────────────────
 
-def main():
-    """CLI entry point: build the argparse parser with the train/train-config/infer/reencode subcommands, validate cross-argument constraints, then dispatch to the selected subcommand's handler."""
+def build_parser():
+    """Build the CLI parser without parsing arguments or starting a job."""
     parser = argparse.ArgumentParser(prog='feral', description='FERAL: Feature Extraction for Recognition of Animal Locomotion')
     subparsers = parser.add_subparsers(dest='command', required=True)
 
@@ -260,8 +260,8 @@ def main():
         diagnostic = subparsers.add_parser(command, help=help_text)
         diagnostic.add_argument('--json', action='store_true', help='Emit one JSON object; exit 0 on success, 1 on failed checks')
         if command == 'validate':
-            diagnostic.add_argument('video_folder')
-            diagnostic.add_argument('label_json_path')
+            diagnostic.add_argument('video_folder', help='Folder containing the videos referenced by labels.json')
+            diagnostic.add_argument('label_json_path', help='Path to labels.json; checks class IDs, splits, video files and frame counts')
         diagnostic.set_defaults(func=handler)
 
     # feral train
@@ -282,7 +282,9 @@ def main():
     p_train.add_argument('--public-wandb', action='store_true',
                          help='Log to the shared public W&B account non-interactively (skips the prompt; public).')
     p_train.add_argument('--checkpoint', '-c', default=None,
-                         help='Path to a checkpoint to resume from')
+                         help='Warm-start model weights from a checkpoint with a fresh optimizer '
+                              'and schedule; changed target labels get a new classifier. '
+                              'Without a train split, use it for evaluation/inference.')
     p_train.add_argument('--part_subsample', type=float, default=None,
                          help='Fraction (0-1) of training samples to keep')
     p_train.add_argument('--subsample_keep_rare_threshold', type=float, default=None,
@@ -330,6 +332,13 @@ def main():
                                  'preserving aspect ratio. Videos already smaller are left as-is. '
                                  '(default: 512)')
     p_reencode.set_defaults(func=_cmd_reencode)
+
+    return parser
+
+
+def main():
+    """Parse CLI arguments, validate their constraints, then run the command."""
+    parser = build_parser()
 
     # Validate cross-arg constraints for train
     args = parser.parse_args()

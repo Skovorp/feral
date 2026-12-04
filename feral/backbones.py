@@ -44,6 +44,7 @@ def _vjepa2_weights_from_cdn():
     finally:
         torch.hub.load_state_dict_from_url = original
 
+#: Supported video backbones, including their source, model identifier, hidden dimension and native image size.
 BACKBONES = {
     # V-JEPA 2 — HuggingFace slugs.
     "vjepa2_vitl_diving48": {

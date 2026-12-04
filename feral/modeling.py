@@ -17,20 +17,62 @@ from feral.utils import get_weights
 logger = logging.getLogger(__name__)
 
 
-def build_model(cfg, num_classes, device, *, with_ema=True):
-    """Construct FeralModel, move to device, optionally compile and wrap in EMA.
+def _warm_start_model(model, checkpoint, checkpoint_path, labels_json):
+    """Restore shared weights strictly, resetting only a changed classifier."""
+    state = checkpoint_state_dict(checkpoint)
+    metadata = checkpoint_metadata(checkpoint)
+    current = model.state_dict()
+    head_keys = ('head.weight', 'head.bias')
+    reset_head = any(key in state and state[key].shape != current[key].shape
+                     for key in head_keys)
+    if metadata is not None and labels_json is not None:
+        source_names = {str(k): v for k, v in metadata['class_names'].items()}
+        target_names = {str(k): v for k, v in labels_json['class_names'].items()}
+        reset_head |= (source_names != target_names
+                       or metadata['is_multilabel'] != labels_json['is_multilabel'])
+    if reset_head:
+        # Keep the newly initialized output layer. All other parameters/buffers,
+        # and the presence of both classifier tensors, are still checked strictly.
+        for key in head_keys:
+            if key in state:
+                state[key] = current[key]
+    model.load_state_dict(state)
+    if reset_head:
+        logger.info("Warm-started backbone, pooling and normalization weights from '%s'; "
+                    "using a new classifier because target labels or classifier shapes differ.",
+                    checkpoint_path)
+    else:
+        logger.info("Warm-started all model weights, including the classifier, from '%s'.",
+                    checkpoint_path)
+        if metadata is None:
+            logger.warning("Checkpoint has no class metadata; assuming its classifier "
+                           "uses the target labels' class order.")
+    logger.info("Warm-start uses a fresh optimizer and learning-rate schedule.")
+
+
+def build_model(cfg, num_classes, device, *, with_ema=True, labels_json=None):
+    """Construct FeralModel, optionally warm-start, then move/compile/wrap in EMA.
 
     Returns (model, model_ema). model_ema is None if cfg['ema_decay'] is None
-    or with_ema is False.
+    or with_ema is False. Target cfg controls training; starting_checkpoint only
+    supplies weights. Pass target labels_json to detect changed class semantics.
     """
     cfg = normalize_checkpoint_config(cfg)
     warn_if_resize_mismatch(cfg)
+    checkpoint_path = cfg.get('starting_checkpoint')
+    checkpoint = read_checkpoint(checkpoint_path) if checkpoint_path is not None else None
+    model_cfg = dict(cfg['model'])
+    if checkpoint is not None:
+        model_cfg['pretrained'] = False
     model = FeralModel(
         backbone=cfg['backbone'],
         num_classes=num_classes,
         predict_per_item=cfg['predict_per_item'],
-        **cfg['model'],
+        **model_cfg,
     )
+    if checkpoint is not None:
+        _warm_start_model(model, checkpoint, checkpoint_path, labels_json)
+        del checkpoint  # release the CPU copy before moving/compiling the model
     model.to(device)
 
     if cfg['training']['compile']:

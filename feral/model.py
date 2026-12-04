@@ -33,6 +33,10 @@ class AttentionPoolingBlockCustom(nn.Module):
 
 
 class FeralModel(nn.Module):
+    """Video backbone, attention pooling and classification head.
+
+    freeze_encoder_layers controls how many encoder blocks remain frozen.
+    """
     def __init__(self,
             backbone: str,
             num_classes: int,

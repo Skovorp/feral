@@ -19,6 +19,9 @@ try:
 except PackageNotFoundError:  # running from a source checkout that isn't installed
     __version__ = "0.0.0+unknown"
 
+#: Installed FERAL package version.
+__version__: str
+
 __all__ = [
     "__version__",
     "load_default_config",

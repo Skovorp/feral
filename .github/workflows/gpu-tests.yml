@@ -10,21 +10,51 @@ on:
         type: string
 permissions:
   contents: read
+concurrency:
+  group: gpu-tests-${{ github.event.release.tag_name || inputs.commit || github.sha }}
+  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 85
     env:
-      RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+      GPU_RESULTS_DIR: gpu-results
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve the exact source commit
+        env:
+          REQUESTED_SHA: ${{ inputs.commit || github.sha }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Expected a full commit ID'; exit 1; }
+          SHA=$(git rev-parse --verify "$REQUESTED_SHA^{commit}")
+          if [ -n "$RELEASE_TAG" ]; then
+            test "$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")" = "$SHA"
+          fi
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          echo "Testing Feral commit $SHA" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test the GPU controller's failure paths
+        run: |
+          python3 -m pip install pytest
+          python3 -m pytest tests/test_runpod_gpu_tests.py -q
       - name: Run the full suite on a RunPod GPU
         env:
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
           REPO: ${{ github.repository }}
-          SHA: ${{ inputs.commit || github.sha }}
         run: .github/scripts/runpod_gpu_tests.sh
       - name: Make sure the pod is gone
-        if: always() && env.RUNPOD_POD_ID != ''
-        run: |
-          curl -sS -o /dev/null -w "delete: HTTP %{http_code}\n" -X DELETE \
-            -H "Authorization: Bearer $RUNPOD_API_KEY" "https://api.runpod.io/v2/pods/$RUNPOD_POD_ID"
+        if: always() && env.RUNPOD_JOB_NAME != ''
+        timeout-minutes: 5
+        env:
+          RUNPOD_API_KEY: ${{ secrets.RUNPOD_API_KEY }}
+        run: .github/scripts/runpod_gpu_tests.sh --cleanup
+      - name: Save GPU logs and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-results-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.GPU_RESULTS_DIR }}
+          if-no-files-found: warn

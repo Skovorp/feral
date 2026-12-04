@@ -1,3 +1,4 @@
 include docs/api-reference.json
 include scripts/generate_api_reference.py
 include scripts/check_published_api_reference.py
+include scripts/runpod_gpu_tests.py

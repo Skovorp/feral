@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: gpu-tests-${{ github.event.release.tag_name || inputs.commit || github.sha }}
+  group: gpu-tests-${{ inputs.commit || github.sha }}
   cancel-in-progress: false
 jobs:
   test:

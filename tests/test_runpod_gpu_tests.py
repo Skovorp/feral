@@ -13,6 +13,10 @@ from scripts import runpod_gpu_tests as gpu
 SHA = "a" * 40
 
 
+def page(pods=(), cursor=None):
+    return {"pods": list(pods), "pagination": {"hasNextPage": cursor is not None, "nextCursor": cursor}}
+
+
 def fake_clock():
     now = [0]
     return lambda: now[0], lambda seconds: now.__setitem__(0, now[0] + seconds)
@@ -48,7 +52,7 @@ def test_transport_retry_is_bounded():
 
 def test_lost_creation_response_recovers_without_duplicate_rental():
     client = Mock()
-    client.request.side_effect = [gpu.ApiError(504), [], [{"id": "ours", "name": "job"}]]
+    client.request.side_effect = [gpu.ApiError(504), page(), page([{"id": "ours", "name": "job"}])]
     assert gpu.create_pod(client, "job", "command", sleep=lambda _: None) == "ours"
     calls = client.request.call_args_list
     assert sum(call.args[0] == "POST" for call in calls) == 1
@@ -57,7 +61,7 @@ def test_lost_creation_response_recovers_without_duplicate_rental():
 
 def test_ambiguous_creation_never_tries_a_second_gpu():
     client = Mock()
-    client.request.side_effect = [gpu.ApiError(500), [], [], []]
+    client.request.side_effect = [gpu.ApiError(500), page(), page(), page()]
     with pytest.raises(RuntimeError, match="refusing duplicate"):
         gpu.create_pod(client, "job", "command", sleep=lambda _: None)
     assert sum(call.args[0] == "POST" for call in client.request.call_args_list) == 1
@@ -73,10 +77,27 @@ def test_capacity_rejection_tries_another_gpu():
 
 def test_cleanup_is_idempotent_and_only_touches_this_job():
     client = Mock()
-    client.request.side_effect = [[{"id": "ours", "name": "job"},
-                                   {"id": "other", "name": "another-job"}], gpu.ApiError(404)]
+    client.request.side_effect = [page([{"id": "ours", "name": "job"},
+                                      {"id": "other", "name": "another-job"}]), gpu.ApiError(404)]
     gpu.delete_pods(client, "job", "ours")
     assert client.request.call_args.args == ("DELETE", "/pods/ours")
+    assert client.request.call_count == 2
+
+
+def test_cleanup_finds_owned_pods_across_pages():
+    client = Mock()
+    client.request.side_effect = [page([{"id": "other", "name": "another-job"}], cursor="next/+"),
+                                  page([{"id": "ours", "name": "job"}]), None]
+    gpu.delete_pods(client, "job")
+    assert client.request.call_args_list[1].args == ("GET", "/pods?cursor=next%2F%2B")
+    assert client.request.call_args.args == ("DELETE", "/pods/ours")
+
+
+def test_invalid_pagination_cannot_loop_forever():
+    client = Mock()
+    client.request.return_value = page(cursor="repeated")
+    with pytest.raises(RuntimeError, match="pagination"):
+        gpu.matching_pods(client, "job")
     assert client.request.call_count == 2
 
 

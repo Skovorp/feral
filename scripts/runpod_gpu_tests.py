@@ -13,6 +13,7 @@ import signal
 import sys
 import time
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 import uuid
 
@@ -104,10 +105,21 @@ sleep infinity
 
 
 def matching_pods(client, name):
-    pods = client.request("GET", "/pods")
-    if not isinstance(pods, list):
-        raise RuntimeError("Unexpected RunPod list response")
-    return [pod["id"] for pod in pods if pod.get("name") == name]
+    matches, cursors = [], set()
+    route = "/pods"
+    while True:
+        page = client.request("GET", route)
+        if not isinstance(page, dict) or not isinstance(page.get("pods"), list):
+            raise RuntimeError("Unexpected RunPod list response")
+        matches.extend(pod["id"] for pod in page["pods"] if pod.get("name") == name)
+        pagination = page.get("pagination", {})
+        if not pagination.get("hasNextPage"):
+            return matches
+        cursor = pagination.get("nextCursor")
+        if not cursor or cursor in cursors:
+            raise RuntimeError("Invalid RunPod pagination cursor")
+        cursors.add(cursor)
+        route = "/pods?" + urlencode({"cursor": cursor})
 
 
 def create_pod(client, name, command, sleep=time.sleep, gpus=GPUS):

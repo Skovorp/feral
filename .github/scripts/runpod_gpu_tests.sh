@@ -8,6 +8,7 @@ API=https://api.runpod.io/v2
 IMAGE=runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404
 GPUS=("NVIDIA RTX A5000" "NVIDIA GeForce RTX 3090" "NVIDIA RTX A6000" "NVIDIA L4" "NVIDIA A40" "NVIDIA GeForce RTX 4090")
 TIMEOUT_MINUTES=45
+[[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "SHA must be a full commit ID"; exit 1; }
 
 api() {
   curl -sS -H "Authorization: Bearer $RUNPOD_API_KEY" -H "Content-Type: application/json" "$@"
@@ -18,10 +19,13 @@ api() {
 POD_COMMAND="(
   set -ex
   export PIP_BREAK_SYSTEM_PACKAGES=1
+  # Xet can stall indefinitely on GPU hosts; use Hugging Face's HTTP transport.
+  export HF_HUB_DISABLE_XET=1
+  export HF_HUB_DOWNLOAD_TIMEOUT=120
   apt-get update && apt-get install -y --no-install-recommends git ffmpeg
   git clone https://github.com/$REPO /feral && cd /feral && git checkout $SHA
   python -m pip install -r requirements.txt && python -m pip install . pytest
-  python -m pytest tests -v
+  python -m pytest tests -v -o faulthandler_timeout=180
 ) > /gpu-tests.log 2>&1
 echo \$? > /gpu-tests.exit
 sleep infinity"

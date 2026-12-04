@@ -3,6 +3,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      commit:
+        description: 'Exact Feral commit to test (defaults to this workflow commit)'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -16,7 +21,7 @@ jobs:
       - name: Run the full suite on a RunPod GPU
         env:
           REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
+          SHA: ${{ inputs.commit || github.sha }}
         run: .github/scripts/runpod_gpu_tests.sh
       - name: Make sure the pod is gone
         if: always() && env.RUNPOD_POD_ID != ''

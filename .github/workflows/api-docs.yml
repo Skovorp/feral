@@ -23,15 +23,5 @@ jobs:
           path: |
             docs/api-reference.json
             docs/api-source.json
-  deployed-reference:
-    name: Deployed docs match this commit
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: reference
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Compare the live website with the exact commit being built
-        run: python scripts/check_published_api_reference.py --expected-commit "$GITHUB_SHA"
+# The website verifies the deployed source commit after Pages deployment.
+# Source CI must not wait for a website that has not been deployed yet.

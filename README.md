@@ -70,16 +70,6 @@ We've used RunPod extensively to run experiments. It's very easy to set up.
 
 For every command, option, and public Python entry point, see the [full API documentation](https://www.getferal.ai/#api-docs). This README covers the core workflow.
 
-The commands below target **1.0.7**. Check your installation with `python -m pip show feral` and `feral --help`.
-
-Check dependencies and GPU support before training:
-
-```sh
-feral doctor --json
-```
-
-This reports the environment and exits with code 0 when its checks pass, or 1 otherwise. It does not check whether a particular model fits in GPU memory. Dataset validation below does not require a GPU.
-
 ### 1. Re-encode Videos
 
 FERAL needs videos in a format that supports random frame access, so we recommend re-encoding your videos with the provided tool. It will install FFmpeg if it doesn't find it on your system.
@@ -99,57 +89,31 @@ This checks the label JSON and that every video's frame count matches its labels
 ### 3. Start Training
 
 ```
-feral train path/to/videos path/to/labels.json
+feral train path/to/videos path/to/labels
 ```
 
-For batch/HPC jobs, add `--no-wandb` to disable external logging and prompts, or `--public-wandb` to explicitly publish logs to the community project. Run `feral train --help` for preset, resolution, and gradient-checkpointing options. Training batch sizes are configured through `training.train_bs` and `training.val_bs` in the Python API or `train-config`; there is no training batch-size CLI flag.
+For batch/HPC jobs, add `--no-wandb` to disable external logging and prompts, or `--public-wandb` to explicitly publish logs to the community project. Run `feral train --help` for preset, batch-size, and gradient-checkpointing options.
 
 Without either flag, this will prompt you about logging options — you can select what fits you. You'll be able to see per-epoch metrics either way. If you select W&B, you'll also get automatically generated ethograms, per-step loss, and system utilization info.
 
-Training saves the best validation checkpoint to `checkpoints/{run_name}_best_checkpoint.pt`; without a validation split, it saves the last epoch. Predictions are written under `answers/` for the evaluation/inference splits present in `labels.json`.
-
-Use `--output-dir path/to/new-run` to keep `checkpoints/`, `answers/`, and a `run.json` status/recipe record together. That directory must be new or empty; otherwise outputs use the current working directory.
-
-**Warm-start training (1.0.7+):** `--checkpoint PATH` initializes training weights before compilation and EMA setup. Matching labels reuse the classifier; changed labels or class counts get a fresh classifier while retaining the shared model weights. The backbone and pooling architecture must match. Optimizer and schedule start fresh; this is not exact interrupted-run resume. Without a training split, the checkpoint is used for evaluation/inference. Version 1.0.6 ignored this option during training; upgrade before warm-starting.
+Results will be saved to `answers/_inference_{run_name}_{timestamp}.json`.
 
 ### 4. Training from a Config
 
 If you don't want to run this in an interactive terminal, you can start training with:
 
 ```
-feral train-config path/to/config.yaml
+feral train-config path/to/config
 ```
 
 This requires a config in the same format as the packaged `feral/default_config.yaml`.
 
 ### 5. Inference
 
-Run a saved model on a folder of videos:
+You can run inference through the train command by removing the train partition from your config. But you can also run inference standalone without a config:
 
 ```
 feral infer path/to/checkpoint path/to/videos
-```
-
-Recent checkpoints contain their model configuration and class metadata. Old checkpoints without class metadata need the original label mapping:
-
-```sh
-feral infer old_checkpoint.pt path/to/videos --labels-json path/to/original_labels.json
-```
-
-For legacy checkpoints without an embedded configuration, inference uses historical defaults. Supply the original configuration through the Python API's `training_cfg` argument if it used different settings. Embedded checkpoint settings remain authoritative.
-
-Use `--output predictions.json` to choose the output path (default: `inference_<folder>.json`), and `--save_embeddings path/to/embeddings` to also export per-frame attention-pooled embeddings as one `.npz` per video. `feral infer --help` lists batch size, worker count, compilation, resolution, and overlap presets.
-
-### 6. Python API
-
-```python
-import feral
-
-cfg = feral.apply_mode(feral.load_default_config(), "lite")
-cfg["data"].update(prefix="path/to/videos", label_json="path/to/labels.json")
-cfg["output_dir"] = "path/to/new-run"
-cfg.pop("wandb", None)
-feral.run_training(cfg)
 ```
 
 ## Example Datasets

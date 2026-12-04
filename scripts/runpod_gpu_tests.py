@@ -83,8 +83,9 @@ python -m pip freeze > /gpu-tests.environment
 nvidia-smi >> /gpu-tests.environment
 python -c 'import torch; assert torch.cuda.is_available(), "CUDA is unavailable"; print(torch.ones(8, device="cuda").sum().item()); torch.cuda.synchronize(); print(torch.cuda.get_device_name())' || exit {GPU_UNHEALTHY}
 """
-    # Setup and individual tests have hard limits. Stack dumps distinguish slow
-    # kernels from blocked downloads before the test is killed.
+    # A cold inference test downloads 1.5 GB before training and processing the
+    # video folder. Give that real work room, within the suite's 45-minute limit.
+    # Stack dumps distinguish slow kernels from blocked downloads.
     return f"""
 export PYTHONUNBUFFERED=1 PIP_BREAK_SYSTEM_PACKAGES=1
 export HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=120 HF_HUB_ETAG_TIMEOUT=30
@@ -95,7 +96,7 @@ export HF_HUB_DISABLE_XET=1 HF_HUB_DOWNLOAD_TIMEOUT=120 HF_HUB_ETAG_TIMEOUT=30
   echo tests > /gpu-tests.phase
   cd /feral
   timeout --kill-after=30 2700 python -u -m pytest tests -v \\
-    --timeout=600 --timeout-method=thread -o faulthandler_timeout=180 \\
+    --timeout=1200 --timeout-method=thread -o faulthandler_timeout=180 \\
     --junitxml=/gpu-tests.junit.xml
 ) > /gpu-tests.log 2>&1
 echo $? > /gpu-tests.exit

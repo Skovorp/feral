@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "package_version": "1.0.6",
+  "package_version": "1.0.7",
   "cli": [
     {
       "name": "doctor",

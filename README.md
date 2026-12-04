@@ -70,7 +70,7 @@ We've used RunPod extensively to run experiments. It's very easy to set up.
 
 For every command, option, and public Python entry point, see the [full API documentation](https://www.getferal.ai/#api-docs). This README covers the core workflow.
 
-The commands below are available in the published **1.0.6** release. Check your installation with `python -m pip show feral` and `feral --help`.
+The commands below target **1.0.7**. Check your installation with `python -m pip show feral` and `feral --help`.
 
 Check dependencies and GPU support before training:
 
@@ -110,9 +110,7 @@ Training saves the best validation checkpoint to `checkpoints/{run_name}_best_ch
 
 Use `--output-dir path/to/new-run` to keep `checkpoints/`, `answers/`, and a `run.json` status/recipe record together. That directory must be new or empty; otherwise outputs use the current working directory.
 
-**Checkpoint loading in published 1.0.6:** `--checkpoint PATH` is used for test/inference when no training split is present. A bug causes training runs to ignore it; it does not warm-start or resume training in that release.
-
-**Unreleased fix in this checkout:** `--checkpoint PATH` now initializes training weights before compilation and EMA setup. Matching labels reuse the classifier; changed labels or class counts get a fresh classifier while retaining the shared model weights. The backbone and pooling architecture must match. Optimizer and schedule start fresh; this is not exact interrupted-run resume.
+**Warm-start training (1.0.7+):** `--checkpoint PATH` initializes training weights before compilation and EMA setup. Matching labels reuse the classifier; changed labels or class counts get a fresh classifier while retaining the shared model weights. The backbone and pooling architecture must match. Optimizer and schedule start fresh; this is not exact interrupted-run resume. Without a training split, the checkpoint is used for evaluation/inference. Version 1.0.6 ignored this option during training; upgrade before warm-starting.
 
 ### 4. Training from a Config
 

@@ -1,5 +1,5 @@
 name: API reference
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -14,7 +14,7 @@ jobs:
       - name: Check reference against the actual CLI and public Python API
         run: python scripts/generate_api_reference.py --check
       - name: Test API drift detection and CLI parser
-        run: python -m pytest tests/test_api_reference.py tests/test_cli.py -q
+        run: python -m pytest tests/test_api_reference.py tests/test_published_api_reference.py tests/test_cli.py -q
       - name: Stamp the exact checked-out source commit
         run: python scripts/generate_api_reference.py
       - uses: actions/upload-artifact@v4
@@ -23,3 +23,15 @@ jobs:
           path: |
             docs/api-reference.json
             docs/api-source.json
+  deployed-reference:
+    name: Deployed docs match this commit
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: reference
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Compare the live website with the exact commit being built
+        run: python scripts/check_published_api_reference.py --expected-commit "$GITHUB_SHA"

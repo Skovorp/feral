@@ -46,7 +46,7 @@ class TestBuildScaleFilter:
         f = build_scale_filter(512)
         assert "min(512,iw)" in f
         assert "min(512,ih)" in f
-        assert "lanczos" in f
+        assert f.endswith(":flags=area")
 
     def test_custom_value(self):
         f = build_scale_filter(128)

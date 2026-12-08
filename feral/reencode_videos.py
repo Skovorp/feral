@@ -153,14 +153,17 @@ DEFAULT_SMALLEST_SIDE = 512
 def build_scale_filter(smallest_side):
     """Build an ffmpeg scale filter that downsizes the video so its smallest side
     is at most `smallest_side`, preserving aspect ratio. Never upscales. Output
-    dimensions are forced to multiples of 2 (required by libx264)."""
+    dimensions are forced to multiples of 2 (required by libx264).
+
+    Uses area averaging: for large downscales (e.g. 1080p -> 256) it reads far
+    fewer source pixels per output pixel than lanczos, so re-encoding is faster."""
     # When iw > ih: height is smaller -> cap height at smallest_side, auto width.
     # When iw <= ih: width is smaller -> cap width at smallest_side, auto height.
     s = smallest_side
     return (
         f"scale='if(gt(iw,ih),-2,min({s},iw))'"
         f":'if(gt(iw,ih),min({s},ih),-2)'"
-        ":flags=lanczos"
+        ":flags=area"
     )
 
 def process_file(args):

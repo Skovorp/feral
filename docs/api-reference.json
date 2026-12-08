@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "package_version": "1.0.7",
+  "package_version": "1.0.8",
   "cli": [
     {
       "name": "doctor",
@@ -366,11 +366,11 @@
           ],
           "dest": "num_workers",
           "required": false,
-          "default": "4",
+          "default": "-1",
           "choices": null,
           "type": "int",
           "nargs": null,
-          "help": "DataLoader workers (default: 4)"
+          "help": "DataLoader workers (default: -1 = auto, min(16, available CPUs); 0 = main process)"
         },
         {
           "names": [
@@ -521,9 +521,9 @@
     {
       "name": "run_inference_folder",
       "kind": "function",
-      "signature": "run_inference_folder(checkpoint_path, video_folder, output=None, batch_size=8, num_workers=4, compile=False, mode=None, resolution=None, save_embeddings=None, labels_json=None, training_cfg=None)",
-      "description": "Run inference on every video in video_folder using a saved checkpoint and write results to JSON.\n\nReads the training cfg embedded in the checkpoint (falling back to\nhistorical inference defaults for legacy checkpoints), applies optional inference-time\noverrides (compile, mode -> chunk_shift, resolution -> resize_to), loads the\nmodel and its class metadata, builds a chunk dataset/loader, runs inference,\nand saves results to `output` (defaults to inference_<folder>.json). With\n`save_embeddings`, also writes one `{filename}.npz` per video to that folder, holding\nthe (frames, hidden_dim) attention-pooled per-frame embeddings and a JSON metadata\nstring recording the checkpoint and settings that produced them. For old\ncheckpoints, ``labels_json`` is the original labels.json path (class metadata\nonly), and ``training_cfg`` can supply the original config dict when none was\nsaved. Embedded cfg remains authoritative.",
-      "source": "feral/inference_folder.py#L98"
+      "signature": "run_inference_folder(checkpoint_path, video_folder, output=None, batch_size=8, num_workers=-1, compile=False, mode=None, resolution=None, save_embeddings=None, labels_json=None, training_cfg=None)",
+      "description": "Run inference on every video in video_folder using a saved checkpoint and write results to JSON.\n\nReads the training cfg embedded in the checkpoint (falling back to\nhistorical inference defaults for legacy checkpoints), applies optional inference-time\noverrides (compile, mode -> chunk_shift, resolution -> resize_to), loads the\nmodel and its class metadata, builds a chunk dataset/loader, runs inference,\nand saves results to `output` (defaults to inference_<folder>.json). With\n`save_embeddings`, also writes one `{filename}.npz` per video to that folder, holding\nthe (frames, hidden_dim) attention-pooled per-frame embeddings and a JSON metadata\nstring recording the checkpoint and settings that produced them. For old\ncheckpoints, ``labels_json`` is the original labels.json path (class metadata\nonly), and ``training_cfg`` can supply the original config dict when none was\nsaved. Embedded cfg remains authoritative. ``num_workers=-1`` sizes the loader\nto the available CPUs (capped at 16), the same as training.",
+      "source": "feral/inference_folder.py#L101"
     },
     {
       "name": "apply_mode",
@@ -568,5 +568,5 @@
       "source": "feral/utils.py#L276"
     }
   ],
-  "api_sha256": "b9bdf8d9a2bdfa0d63d56b9ae249908d812b561aa40a7ad1d56dfb04cffcc3cd"
+  "api_sha256": "713805645bae5a8a73f84bafe4cccaeb12ccf38adc2b9c539456fa5abda95a45"
 }

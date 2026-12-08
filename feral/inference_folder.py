@@ -19,9 +19,11 @@ from feral.dataset import (
     ClsDataset,
     collate_fn_inference,
 )
+from feral.files import is_hidden_file
 from feral.loops import run_inference
 from feral.metrics import EmbeddingWriter, InferenceWriter
 from feral.modeling import load_model_from_checkpoint
+from feral.utils import resolve_num_workers
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s: %(message)s",
                     datefmt="%H:%M:%S")
@@ -31,8 +33,9 @@ VIDEO_EXTENSIONS = {'.mp4', '.avi', '.mov', '.mkv', '.webm'}
 
 
 def find_videos(folder):
-    """Return sorted video filenames in folder; warn on skipped non-videos, raise if none found."""
-    all_files = [fn for fn in sorted(os.listdir(folder)) if os.path.isfile(os.path.join(folder, fn))]
+    """Return sorted video filenames in folder; ignore hidden files, warn on skipped non-videos, raise if none found."""
+    all_files = [fn for fn in sorted(os.listdir(folder))
+                 if os.path.isfile(os.path.join(folder, fn)) and not is_hidden_file(os.path.join(folder, fn))]
     videos = [fn for fn in all_files if os.path.splitext(fn)[1].lower() in VIDEO_EXTENSIONS]
     logger.info("Found %d video files out of %d files in %s", len(videos), len(all_files), folder)
     if not videos:
@@ -96,7 +99,7 @@ def _embeddings_metadata(checkpoint_path, cfg, class_names, is_multilabel, video
 
 
 def run_inference_folder(checkpoint_path, video_folder, output=None,
-                         batch_size=8, num_workers=4, compile=False,
+                         batch_size=8, num_workers=-1, compile=False,
                          mode=None, resolution=None, save_embeddings=None,
                          labels_json=None, training_cfg=None):
     """Run inference on every video in video_folder using a saved checkpoint and write results to JSON.
@@ -111,8 +114,12 @@ def run_inference_folder(checkpoint_path, video_folder, output=None,
     string recording the checkpoint and settings that produced them. For old
     checkpoints, ``labels_json`` is the original labels.json path (class metadata
     only), and ``training_cfg`` can supply the original config dict when none was
-    saved. Embedded cfg remains authoritative.
+    saved. Embedded cfg remains authoritative. ``num_workers=-1`` sizes the loader
+    to the available CPUs (capped at 16), the same as training.
     """
+    requested_workers = num_workers
+    num_workers = resolve_num_workers(num_workers)
+    logger.info("DataLoader num_workers=%d (requested: %r)", num_workers, requested_workers)
     # Peek at the checkpoint to grab the training cfg (saved since v0.2.1).
     raw = read_checkpoint(checkpoint_path)
     stored_cfg = raw.get('cfg') if isinstance(raw, dict) else None

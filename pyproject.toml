@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "feral"
-version = "1.0.7"
+version = "1.0.8"
 description = "FERAL: Feature Extraction for Recognition of Animal Locomotion"
 readme = "README.md"
 license = {file = "LICENSE.txt"}
@@ -14,6 +14,11 @@ classifiers = [
 ]
 dependencies = [
     "torch>=2.6.0",
+    "torchvision>=0.21.0",
+    "numpy>=2.0,<3",
+    "Pillow>=10,<14",
+    "PyYAML>=6.0,<7",
+    "tqdm>=4.66,<5",
     "pandas>=2.3,<4",
     "scikit-learn>=1.7,<2",
     "decord>=0.6.0; sys_platform == 'linux' or sys_platform == 'win32'",

@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 import matplotlib.patches as mpatches
 import matplotlib.cm as cm
-import PIL
+import PIL.Image
 import cv2
 import os
 import traceback

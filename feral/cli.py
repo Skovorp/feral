@@ -165,9 +165,10 @@ def _cmd_infer(args):
 # ── reencode ─────────────────────────────────────────────────────────────────
 
 def _cmd_reencode(args):
-    """Run `feral reencode`: validate the input dir holds only videos, set up ffmpeg, then re-encode each video into an empty output dir in parallel. Exits non-zero on validation errors or any failed file."""
+    """Run `feral reencode`: validate the input dir holds only videos (hidden files are ignored), set up ffmpeg, then re-encode each video into an empty output dir in parallel. Exits non-zero on validation errors or any failed file."""
     from pathlib import Path
     from multiprocessing import Pool
+    from feral.files import is_hidden_file
     from feral.reencode_videos import is_video_file, setup_ffmpeg, process_file
 
     print("FERAL Video Re-encoding Script")
@@ -180,6 +181,8 @@ def _cmd_reencode(args):
     video_paths = []
     for filename in os.listdir(args.input_dir):
         filepath = os.path.join(args.input_dir, filename)
+        if is_hidden_file(filepath):
+            continue
         if os.path.isfile(filepath) and is_video_file(filepath):
             video_paths.append(filepath)
         else:
@@ -308,7 +311,8 @@ def build_parser():
     p_infer.add_argument('--output', '-o', default=None,
                          help='Output JSON path (default: inference_<folder_name>.json)')
     p_infer.add_argument('--batch_size', '-b', type=int, default=8, help='Batch size (default: 8)')
-    p_infer.add_argument('--num_workers', '-w', type=int, default=4, help='DataLoader workers (default: 4)')
+    p_infer.add_argument('--num_workers', '-w', type=int, default=-1,
+                         help='DataLoader workers (default: -1 = auto, min(16, available CPUs); 0 = main process)')
     p_infer.add_argument('--compile', action='store_true', help='Compile model with torch.compile')
     p_infer.add_argument('--mode', choices=['lite', 'max'], default=None,
                          help='Inference overlap preset (model size is fixed by the checkpoint): '

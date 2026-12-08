@@ -183,6 +183,15 @@ class TestMainParsing:
         assert args.num_workers == 2
         assert args.compile is False
 
+    def test_infer_workers_default_to_auto(self, monkeypatch, dispatch, tmp_path):
+        # -1 = size to the CPUs available, the same as training's num_workers.
+        ckpt = tmp_path / "model.pt"
+        ckpt.write_text("x")
+        vids = tmp_path / "vids"
+        vids.mkdir()
+        _run_main(monkeypatch, ["infer", str(ckpt), str(vids)])
+        assert dispatch["args"].num_workers == -1
+
     def test_infer_missing_checkpoint_exits(self, monkeypatch, dispatch, tmp_path):
         vids = tmp_path / "vids"
         vids.mkdir()
@@ -486,6 +495,24 @@ class TestCmdReencode:
         # Should complete without raising SystemExit.
         cli._cmd_reencode(self._args(in_dir, out_dir))
         assert out_dir.is_dir()
+
+    def test_hidden_files_are_ignored(self, reencode_stubs, monkeypatch, tmp_path):
+        in_dir = tmp_path / "in"
+        in_dir.mkdir()
+        (in_dir / "a.mp4").write_text("x")
+        (in_dir / ".DS_Store").write_text("x")
+        (in_dir / "._a.mp4").write_text("x")  # macOS AppleDouble sidecar
+        (in_dir / ".thumbnails").mkdir()
+        seen = []
+
+        class RecordingPool(_FakePool):
+            def map(self, fn, items):
+                seen.extend(items)
+                return [1] * len(items)
+
+        monkeypatch.setattr("multiprocessing.Pool", RecordingPool)
+        cli._cmd_reencode(self._args(in_dir, tmp_path / "out"))
+        assert [os.path.basename(item[0]) for item in seen] == ["a.mp4"]
 
     def test_partial_failure_exits(self, reencode_stubs, monkeypatch, tmp_path):
         in_dir = tmp_path / "in"
